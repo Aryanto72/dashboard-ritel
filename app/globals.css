@@ -1,17 +1,20 @@
+/* === Tailwind base === */
 @import "tailwindcss";
 
+/* === Variabel tema dasar === */
 :root {
   --background: #ffffff;
   --foreground: #171717;
+
+  /* Warna khusus dashboard */
+  --fb-blue: #1877f2;
+  --fb-dark: #0f3057;
+  --fb-light: #e9f0fb;
+  --card-bg: #ffffff;
+  --border: #dbe3ef;
 }
 
-@theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
-}
-
+/* Mode dark */
 @media (prefers-color-scheme: dark) {
   :root {
     --background: #0a0a0a;
@@ -19,8 +22,142 @@
   }
 }
 
+/* === Global body === */
 body {
-  background: var(--background);
+  background: linear-gradient(180deg, #f0f4fb, var(--background));
   color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  font-family: system-ui, -apple-system, "Segoe UI", Roboto, Arial, Helvetica,
+    sans-serif;
+  margin: 0;
+}
+
+/* === Header === */
+header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 14px 20px;
+  background: linear-gradient(90deg, var(--fb-blue), #145dbf);
+  color: white;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.15);
+}
+
+.logo {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.logo img {
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+}
+
+header h1 {
+  margin: 0;
+  font-size: 20px;
+}
+header .small {
+  font-size: 13px;
+  opacity: 0.9;
+}
+
+/* === Card box === */
+.card {
+  background: var(--card-bg);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 16px;
+  margin: 16px;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.06);
+}
+
+/* === Stats box === */
+.stats-box {
+  display: flex;
+  gap: 16px;
+  flex-wrap: wrap;
+  margin: 10px 0;
+}
+.stat {
+  flex: 1;
+  min-width: 120px;
+  background: var(--fb-light);
+  border-radius: 8px;
+  padding: 12px;
+  text-align: center;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.08);
+}
+.stat strong {
+  display: block;
+  font-size: 18px;
+  color: var(--fb-blue);
+}
+.stat span {
+  font-size: 13px;
+  color: #444;
+}
+
+/* === Tabel === */
+table {
+  width: 100%;
+  border-collapse: collapse;
+  margin-top: 8px;
+}
+th,
+td {
+  padding: 10px;
+  border: 1px solid var(--border);
+  text-align: left;
+  font-size: 14px;
+}
+th {
+  background: #facc15;
+  font-weight: 600;
+  color: #111;
+}
+tr:nth-child(even) {
+  background: var(--fb-light);
+}
+
+/* === Controls === */
+.controls {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-top: 12px;
+}
+
+/* === Button === */
+button {
+  padding: 8px 14px;
+  border-radius: 6px;
+  border: none;
+  cursor: pointer;
+  background: linear-gradient(90deg, var(--fb-blue), #145dbf);
+  color: white;
+  font-size: 14px;
+  font-weight: 500;
+  transition: all 0.2s ease;
+  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.15);
+}
+button:hover {
+  background: linear-gradient(90deg, #145dbf, var(--fb-blue));
+  transform: translateY(-1px);
+}
+
+/* === Input === */
+input[type="file"],
+input[type="date"] {
+  font-size: 14px;
+  padding: 6px 8px;
+  border-radius: 6px;
+  border: 1px solid var(--border);
+  background: #f9fafb;
+}
+
+/* === Small text === */
+.small {
+  font-size: 13px;
+  color: #555;
 }

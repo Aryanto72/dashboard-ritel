@@ -1,103 +1,191 @@
-import Image from "next/image";
+"use client";
+
+import { useState } from "react";
+import Papa from "papaparse";
+import * as XLSX from "xlsx";
 
 export default function Home() {
-  return (
-    <div className="font-sans grid grid-rows-[20px_1fr_20px] items-center justify-items-center min-h-screen p-8 pb-20 gap-16 sm:p-20">
-      <main className="flex flex-col gap-[32px] row-start-2 items-center sm:items-start">
-        <Image
-          className="dark:invert"
-          src="/next.svg"
-          alt="Next.js logo"
-          width={180}
-          height={38}
-          priority
-        />
-        <ol className="font-mono list-inside list-decimal text-sm/6 text-center sm:text-left">
-          <li className="mb-2 tracking-[-.01em]">
-            Get started by editing{" "}
-            <code className="bg-black/[.05] dark:bg-white/[.06] font-mono font-semibold px-1 py-0.5 rounded">
-              app/page.js
-            </code>
-            .
-          </li>
-          <li className="tracking-[-.01em]">
-            Save and see your changes instantly.
-          </li>
-        </ol>
+  const [rawData, setRawData] = useState([]);
+  const [parsedRows, setParsedRows] = useState([]);
 
-        <div className="flex gap-4 items-center flex-col sm:flex-row">
-          <a
-            className="rounded-full border border-solid border-transparent transition-colors flex items-center justify-center bg-foreground text-background gap-2 hover:bg-[#383838] dark:hover:bg-[#ccc] font-medium text-sm sm:text-base h-10 sm:h-12 px-4 sm:px-5 sm:w-auto"
-            href="https://vercel.com/new?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
+  const parseDate = (val) => {
+    if (!val) return null;
+    let d = new Date(val);
+    if (!isNaN(d)) return d;
+    const m = val.match(/(\d{1,2})\/(\d{1,2})\/(\d{4})/);
+    if (m) return new Date(+m[3], +m[2] - 1, +m[1]);
+    return null;
+  };
+
+  const detectTimeField = (row) => {
+    const candidates = [
+      "waktu",
+      "timestamp",
+      "time",
+      "date",
+      "datetime",
+      "tgl",
+      "tanggal",
+    ];
+    for (const k of Object.keys(row)) {
+      if (candidates.includes(k.toLowerCase())) return k;
+    }
+    return null;
+  };
+
+  const handleCSV = (e) => {
+    const file = e.target.files[0];
+    if (!file) return;
+    Papa.parse(file, {
+      header: true,
+      skipEmptyLines: true,
+      complete: (results) => {
+        setRawData(results.data);
+        setParsedRows(results.data);
+      },
+    });
+  };
+
+  const filterByDate = (d) => {
+    if (!d) return setParsedRows(rawData);
+    const rows = rawData.filter((r) => {
+      const k = detectTimeField(r);
+      if (!k) return false;
+      const dt = parseDate(r[k]);
+      if (!dt) return false;
+      return dt.toDateString() === d.toDateString();
+    });
+    setParsedRows(rows);
+  };
+
+  const exportExcel = () => {
+    const rows = parsedRows && parsedRows.length ? parsedRows : rawData;
+    if (!rows || rows.length === 0) {
+      alert("⚠️ Data kosong. Upload CSV terlebih dahulu.");
+      return;
+    }
+
+    const cleanRows = rows.map((r) => {
+      const obj = {};
+      for (const k in r) {
+        obj[k.trim().replace(/_/g, " ").toUpperCase()] = r[k];
+      }
+      return obj;
+    });
+
+    const ws = XLSX.utils.json_to_sheet(cleanRows, { origin: 0 });
+    ws["!cols"] = Object.keys(cleanRows[0]).map((key) => ({
+      wch:
+        Math.max(
+          key.length,
+          ...cleanRows.map((r) => String(r[key] || "").length)
+        ) + 2,
+    }));
+    const range = XLSX.utils.decode_range(ws["!ref"]);
+    ws["!autofilter"] = { ref: XLSX.utils.encode_range(range) };
+    ws["!freeze"] = { xSplit: 0, ySplit: 1 };
+
+    Object.keys(cleanRows[0]).forEach((col, i) => {
+      const cell = ws[XLSX.utils.encode_cell({ c: i, r: 0 })];
+      if (cell)
+        cell.s = {
+          font: { bold: true },
+          fill: { fgColor: { rgb: "FFD966" } },
+          alignment: { horizontal: "center", vertical: "center" },
+        };
+    });
+
+    const wb = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(wb, ws, "Data");
+    const wbout = XLSX.write(wb, { bookType: "xlsx", type: "array" });
+    const blob = new Blob([wbout], { type: "application/octet-stream" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download =
+      "Rekap_Ritel_" + new Date().toISOString().slice(0, 10) + ".xlsx";
+    a.click();
+    URL.revokeObjectURL(url);
+  };
+
+  return (
+    <div className="p-6 max-w-6xl mx-auto font-sans bg-gray-50 min-h-screen">
+      {/* Header */}
+      <header className="flex justify-between items-center p-4 bg-green-600 text-white rounded-b-xl shadow-md">
+        <h1 className="text-xl font-bold">
+          📊 Dashboard Ritel — Export & Rekap
+        </h1>
+        <span className="text-sm opacity-80">Versi demo — buka CSV lokal</span>
+      </header>
+
+      {/* Input CSV */}
+      <section className="mt-6 p-4 bg-white rounded-xl shadow-md">
+        <strong>1) Data CSV</strong>
+        <input
+          type="file"
+          accept=".csv"
+          onChange={handleCSV}
+          className="ml-4 border rounded px-2 py-1"
+        />
+        <div className="mt-3 flex gap-2 flex-wrap">
+          <button
+            onClick={() => setParsedRows(rawData)}
+            className="bg-green-600 text-white px-3 py-1 rounded-full shadow hover:brightness-110"
           >
-            <Image
-              className="dark:invert"
-              src="/vercel.svg"
-              alt="Vercel logomark"
-              width={20}
-              height={20}
-            />
-            Deploy now
-          </a>
-          <a
-            className="rounded-full border border-solid border-black/[.08] dark:border-white/[.145] transition-colors flex items-center justify-center hover:bg-[#f2f2f2] dark:hover:bg-[#1a1a1a] hover:border-transparent font-medium text-sm sm:text-base h-10 sm:h-12 px-4 sm:px-5 w-full sm:w-auto md:w-[158px]"
-            href="https://nextjs.org/docs?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
+            Tampilkan Semua
+          </button>
+          <button
+            onClick={exportExcel}
+            className="bg-blue-600 text-white px-3 py-1 rounded-full shadow hover:brightness-110"
           >
-            Read our docs
-          </a>
+            Export Excel
+          </button>
+          <input
+            type="date"
+            onChange={(e) => filterByDate(new Date(e.target.value))}
+            className="border rounded px-2 py-1"
+          />
         </div>
-      </main>
-      <footer className="row-start-3 flex gap-[24px] flex-wrap items-center justify-center">
-        <a
-          className="flex items-center gap-2 hover:underline hover:underline-offset-4"
-          href="https://nextjs.org/learn?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-          target="_blank"
-          rel="noopener noreferrer"
-        >
-          <Image
-            aria-hidden
-            src="/file.svg"
-            alt="File icon"
-            width={16}
-            height={16}
-          />
-          Learn
-        </a>
-        <a
-          className="flex items-center gap-2 hover:underline hover:underline-offset-4"
-          href="https://vercel.com/templates?framework=next.js&utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-          target="_blank"
-          rel="noopener noreferrer"
-        >
-          <Image
-            aria-hidden
-            src="/window.svg"
-            alt="Window icon"
-            width={16}
-            height={16}
-          />
-          Examples
-        </a>
-        <a
-          className="flex items-center gap-2 hover:underline hover:underline-offset-4"
-          href="https://nextjs.org?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-          target="_blank"
-          rel="noopener noreferrer"
-        >
-          <Image
-            aria-hidden
-            src="/globe.svg"
-            alt="Globe icon"
-            width={16}
-            height={16}
-          />
-          Go to nextjs.org →
-        </a>
-      </footer>
+      </section>
+
+      {/* Tabel Data */}
+      <section className="mt-6 p-4 bg-white rounded-xl shadow-md">
+        <strong>2) Tabel Data</strong>
+        <div className="overflow-auto max-h-[420px] mt-3">
+          <table className="w-full border-collapse text-sm">
+            <thead className="bg-green-200 sticky top-0">
+              {parsedRows.length > 0 && (
+                <tr>
+                  {Object.keys(parsedRows[0]).map((c, i) => (
+                    <th
+                      key={i}
+                      className="px-3 py-2 text-left text-green-900 font-semibold"
+                    >
+                      {c}
+                    </th>
+                  ))}
+                </tr>
+              )}
+            </thead>
+            <tbody>
+              {parsedRows.map((r, i) => (
+                <tr key={i} className={i % 2 === 0 ? "bg-green-50" : ""}>
+                  {Object.values(r).map((val, j) => (
+                    <td key={j} className="px-3 py-2">
+                      {val}
+                    </td>
+                  ))}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+          {parsedRows.length === 0 && (
+            <p className="text-center text-gray-400 py-6">
+              ⚠️ Belum ada data CSV dimuat
+            </p>
+          )}
+        </div>
+      </section>
     </div>
   );
 }
